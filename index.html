@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Management System</title>
+  
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f9;
+      padding: 20px;
+      margin: 0;
+    }
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1, h2 {
+      color: #1e3a8a;
+      text-align: center;
+    }
+    .form-container {
+      background-color: #f9fafb;
+      border: 1px solid #ddd;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 6px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-primary { background-color: #1d4ed8; color: white; }
+    .btn-secondary { background-color: #6b7280; color: white; margin-left: 5px; }
+    .btn-danger { background-color: #ef4444; color: white; }
+    .btn-edit { background-color: #f59e0b; color: white; }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: left;
+    }
+    th { background-color: #f3f4f6; }
+  </style>  
+</head>
+<body>
+
+  <div class="container">
+    <h1>Student Management System</h1>
+
+    <!-- 1. Form Section (For Add and Edit) -->
+    <div class="form-container">
+      <h3 id="form-title">Add New Student</h3>
+      <form id="student-form">
+        <!-- Hidden input to store student ID when editing -->
+        <input type="hidden" id="student-id">
+
+        <div class="form-group">
+          <label for="student-name">Full Name:</label>
+          <input type="text" id="student-name" required placeholder="e.g. Rahul Sharma">
+        </div>
+        <div class="form-group">
+          <label for="student-roll">Roll Number:</label>
+          <input type="text" id="student-roll" required placeholder="e.g. STU101">
+        </div>
+        <div class="form-group">
+          <label for="student-email">Email Address:</label>
+          <input type="email" id="student-email" required placeholder="e.g. rahul@example.com">
+        </div>
+        <div class="form-group">
+          <label for="student-course">Course:</label>
+          <input type="text" id="student-course" required placeholder="e.g. Computer Science">
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary">Add Student</button>
+        <button type="button" id="cancel-btn" class="btn btn-secondary" style="display: none;" onclick="resetForm()">Cancel</button>
+      </form>
+    </div>
+
+    <!-- 2. Table Directory Section -->
+    <h2>Student Directory</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Roll Number</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Course</th>
+          <th>Actions</th>
+        </tr>
+      </thead>  
+      <tbody id="students-list">
+        <!-- Rows will be added dynamically by JS -->
+      </tbody>
+    </table>
+    <p id="empty-message" style="display: none; text-align: center; color: #888;">No student records found.</p>
+  </div>
+
+  <!-- 3. Frontend Script -->
+  <script>
+    let allStudents = [];
+
+    // DOM references
+    const studentForm = document.getElementById('student-form');
+    const studentIdInput = document.getElementById('student-id');
+    const nameInput = document.getElementById('student-name');
+    const rollInput = document.getElementById('student-roll');  
+    const emailInput = document.getElementById('student-email');
+    const courseInput = document.getElementById('student-course');
+    
+    const formTitle = document.getElementById('form-title');
+    const submitBtn = document.getElementById('submit-btn');
+    const cancelBtn = document.getElementById('cancel-btn');
+    const studentsList = document.getElementById('students-list');
+    const emptyMessage = document.getElementById('empty-message');
+
+    // Run this function as soon as the page loads
+    window.onload = loadStudents;
+
+    // Load students list from backend
+    async function loadStudents() {
+      try {
+        const response = await fetch('/api/students');
+        allStudents = await response.json();
+        
+        studentsList.innerHTML = '';
+        
+        if (allStudents.length === 0) {
+          emptyMessage.style.display = 'block';
+          return;
+        }
+        emptyMessage.style.display = 'none';
+
+        allStudents.forEach(student => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${student.rollNumber}</td>
+            <td>${student.name}</td>
+            <td>${student.email}</td>
+            <td>${student.course}</td>
+            <td>
+              <button class="btn btn-edit" onclick="startEdit('${student.id}')">Edit</button>
+              <button class="btn btn-danger" onclick="deleteStudent('${student.id}')">Delete</button>
+            </td>
+          `;
+          studentsList.appendChild(row);
+        });
+      } catch (error) {
+        alert('Error loading students list');
+      }
+    }
+
+    // Submit form (handles both Add and Edit)
+    studentForm.onsubmit = async (event) => {
+      event.preventDefault();
+
+      const studentData = {
+        id: studentIdInput.value, // Empty string if adding, has ID if editing
+        name: nameInput.value,
+        rollNumber: rollInput.value,
+        email: emailInput.value,
+        course: courseInput.value,
+      };
+
+      try { 
+        const response = await fetch('/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(studentData)
+        });
+
+        const result = await response.json();
+        alert(result.message);
+        resetForm();
+        loadStudents();
+      } catch (error) {
+        alert('Error saving student record');
+      }
+    };
+
+    // Load data back to form to start editing
+    function startEdit(id) {
+      const student = allStudents.find(s => s.id === id);
+      if (!student) return;
+
+      studentIdInput.value = student.id;
+      nameInput.value = student.name;
+      rollInput.value = student.rollNumber;
+      emailInput.value = student.email;
+      courseInput.value = student.course;
+
+      formTitle.textContent = 'Edit Student Details';
+      submitBtn.textContent = 'Update Student';
+      cancelBtn.style.display = 'inline-block';
+    }
+
+    // Delete a student
+    async function deleteStudent(id) {
+      if (confirm('Delete this student?')) {
+        try {
+          const response = await fetch(`/api/students/delete/${id}`, { method: 'POST' });
+          const result = await response.json();
+          alert(result.message);
+          loadStudents();
+        } catch (error) {
+          alert('Error deleting student');
+        }
+      }
+    }
+
+    // Reset Form to initial Add mode
+    function resetForm() {
+      studentForm.reset();
+      studentIdInput.value = '';
+      formTitle.textContent = 'Add New Student';
+      submitBtn.textContent = 'Add Student';
+      cancelBtn.style.display = 'none';
+    }
+  </script>
+</body>
+</html>
